@@ -258,7 +258,7 @@ renderH();
 function getMin(){ return parseInt(document.getElementById('minReviews').value)||6; }
 function isBrandOurs(p){ const b=(p.brand||'').toLowerCase().trim(),s=(p.supplier||'').toLowerCase().trim(); return OUR_BRANDS.some(x=>b===x||b.includes(x)||s===x||s.includes(x)); }
 function mentionsEF(p){ const b=(p.brand||'').toLowerCase(),n=(p.name||'').toLowerCase(); return b.includes('easyform')||b.includes('easy form')||b.includes('ezfr')||n.includes('easyform')||n.includes('easy form'); }
-function classify(p){ if(S.wl.has(p.id)) return 'other'; if(isBrandOurs(p)&&(p.reviews||0)>=getMin()) return 'our'; if(mentionsEF(p)&&(!isBrandOurs(p)||(p.reviews||0)<getMin())) return 'clone'; return 'other'; }
+function classify(p){ if(S.wl.has(p.id)) return 'other'; if(p._manual) return 'clone'; if(isBrandOurs(p)&&(p.reviews||0)>=getMin()) return 'our'; if(mentionsEF(p)&&(!isBrandOurs(p)||(p.reviews||0)<getMin())) return 'clone'; return 'other'; }
 function toggleWL(id){ if(S.wl.has(id)){S.wl.delete(id);toast('Возвращён в клоны');}else{S.wl.add(id);toast('Исключён из клонов ✓');} try{localStorage.setItem('ef_wl',JSON.stringify([...S.wl]));}catch(x){} renderT(); updKPI(); updComplaint(); }
 
 // ── Ручное добавление артикула/ссылки ─────────────────────────────────────────
