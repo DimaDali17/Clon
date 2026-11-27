@@ -269,7 +269,6 @@ async function addManual(){
   const raw=(inp.value||'').trim();
   if(!raw){ inp.focus(); return; }
 
-  // Извлекаем артикул из ссылки или берём напрямую
   let artId='';
   const m=raw.match(/catalog\/(\d+)/)||raw.match(/\/(\d{7,12})(?:\/|$)/);
   if(m) artId=m[1];
@@ -281,7 +280,6 @@ async function addManual(){
     return;
   }
 
-  // Проверяем нет ли уже
   if(S.products.some(p=>String(p.id)===artId)){
     status.style.color='var(--muted)';
     status.textContent='Уже есть в списке';
@@ -294,46 +292,33 @@ async function addManual(){
   status.textContent='⏳ Загружаю…';
 
   try{
-    // WB карточка через публичный API
-    const apiUrl=`https://card.wb.ru/cards/v2/detail?appType=1&curr=rub&dest=-1257786&spp=30&nm=${artId}`;
-    const resp=await fetch(apiUrl,{signal:AbortSignal.timeout(12000)});
-    if(!resp.ok) throw new Error('http '+resp.status);
+    const proxy=document.getElementById('proxyUrl').value.trim().replace(/\/+$/,'');
+    const apiUrl=proxy+'/product?id='+encodeURIComponent(artId);
+    const resp=await fetch(apiUrl,{signal:AbortSignal.timeout(15000)});
     const json=await resp.json();
-    const prod=json?.data?.products?.[0];
-    if(!prod) throw new Error('not-found');
+    if(!resp.ok || json?.error) throw new Error(json?.error||('http '+resp.status));
+    const p=json?.product;
+    if(!p) throw new Error('not-found');
 
-    // Нормализуем в формат S.products
-    const sizes=prod.sizes||[];
-    const price=sizes[0]?.price?.total ? Math.round(sizes[0].price.total/100) : (prod.salePriceU ? Math.round(prod.salePriceU/100) : 0);
-    const oldPrice=sizes[0]?.price?.basic ? Math.round(sizes[0].price.basic/100) : 0;
-    const p={
-      id:         artId,
-      name:       prod.name||'',
-      brand:      prod.brand||'',
-      supplier:   prod.supplier||prod.supplierName||'',
-      supplierId: prod.supplierId||0,
-      price:      price,
-      oldPrice:   oldPrice>price?oldPrice:0,
-      rating:     prod.reviewRating||prod.rating||0,
-      reviews:    prod.feedbacks||prod.reviewCount||0,
-      position:   S.products.length+1,
-      url:        `https://www.wildberries.ru/catalog/${artId}/detail.aspx`,
-      _manual:    true,
-    };
+    p.position=S.products.length+1;
+    p.url=p.url||('https://www.wildberries.ru/catalog/'+artId+'/detail.aspx');
+    p._manual=true;
 
     S.products.unshift(p);
     renderT(); updKPI(); updComplaint();
 
     const cls=classify(p);
-    const label=cls==='clone'?'🔴 клон':cls==='our'?'🟢 наш':'⚪ другой';
+    const label=cls==='clone'?'🔴 Клон':cls==='our'?'🟢 Наш':'⚪ Другой';
     status.style.color='var(--green)';
-    status.textContent=`✅ Добавлен ${label}`;
+    status.textContent='✅ Добавлен '+label;
     inp.value='';
-    toast(`Добавлен арт. ${artId}: ${p.brand||p.name||'—'}`);
+    toast('Добавлен арт. '+artId+': '+(p.brand||p.name||'—'));
   }catch(e){
     status.style.color='var(--red)';
     if(e.message==='not-found')
       status.textContent='❌ Товар не найден';
+    else if(String(e.message).includes('403'))
+      status.textContent='❌ WB ограничил запрос (403)';
     else
       status.textContent='❌ Ошибка загрузки';
   }finally{
